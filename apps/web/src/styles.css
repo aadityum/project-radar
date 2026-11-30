@@ -1,0 +1,33 @@
+:root{--bg:#f6f1ff;--nav:#ece5fb;--card:#fff;--line:#ddd2f5;--text:#2d2347;--mut:#645a85;--acc:#8b6bd9;--btn:#6d4fc2}
+*{box-sizing:border-box}body{margin:0}
+.app{display:flex;flex-wrap:wrap;min-height:100vh;background:var(--bg);color:var(--text);font:15px/1.4 system-ui,sans-serif}
+nav{flex:0 0 210px;min-width:190px;padding:22px 14px;background:var(--nav);border-right:1px solid var(--line);display:flex;flex-direction:column;gap:6px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:18px;margin-bottom:16px}
+nav button{text-align:left;border:0;background:#ddd0f7;color:#4c2fa8;font:600 15px system-ui;padding:10px 12px;border-radius:8px;cursor:pointer}
+main{flex:1 1 560px;min-width:0;padding:26px;max-width:1100px}
+h1{margin:0;font-size:25px}h2{margin:0 0 12px;font-size:17px}h3{margin:0 0 10px;font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;box-shadow:0 1px 4px rgba(90,70,150,.1)}
+.mut{color:var(--mut)}.row{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center}
+.btn{background:var(--btn);color:#fff;border:0;border-radius:8px;padding:12px 18px;font:700 15px system-ui;min-height:44px;cursor:pointer}
+.grid{display:grid;gap:14px;margin:18px 0}.g3{grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}.g4{grid-template-columns:repeat(auto-fit,minmax(210px,1fr))}
+.bar{height:8px;background:var(--line);border-radius:4px;margin:8px 0}.bar i{display:block;height:8px;background:var(--acc);border-radius:4px}
+.ok{color:#1f7a52}.warn{color:#9a5b00}.bad{color:#c62828}.blue{color:#1d4ed8}
+.pc{text-align:left;font:inherit;color:inherit;cursor:pointer;width:100%}.pc:hover{border-color:var(--acc)}
+.tk{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px;margin-bottom:10px}.tk small{display:block;margin-top:4px;color:var(--mut)}
+.tk.late{border-color:#e05d5d}.stat b{display:block;font-size:26px}
+.link{background:none;border:0;color:var(--btn);font:600 15px system-ui;cursor:pointer;padding:0}
+.overlay{position:fixed;inset:0;background:rgba(45,35,71,.45);display:flex;align-items:center;justify-content:center;padding:16px;z-index:10}
+.form{width:100%;max-width:460px;max-height:90vh;overflow:auto;display:grid;gap:10px}.form label{display:grid;gap:4px;font-size:13px;color:var(--mut)}
+.form input,.form select,.form textarea,.tk select{font:15px system-ui;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--text);min-height:40px}
+.tk select{min-height:32px;margin-top:8px;width:100%}.tk .link{text-align:left}.link.bad{color:#c62828}
+nav button{background:transparent;color:var(--mut)}nav button.on{background:#ddd0f7;color:#4c2fa8}
+.chips{display:flex;gap:8px;overflow-x:auto;margin:8px 0}.chip{flex:0 0 auto;border:1px solid var(--line);background:#fff;color:var(--mut);border-radius:999px;padding:8px 14px;font:600 14px system-ui;min-height:40px;cursor:pointer}.chip.on{background:var(--btn);color:#fff;border-color:var(--btn)}
+.fab{position:fixed;right:16px;bottom:76px;width:56px;height:56px;border-radius:50%;border:0;background:var(--btn);color:#fff;font-size:28px;box-shadow:0 4px 12px rgba(60,40,120,.35);z-index:6}
+.phone.app{display:block}.phone nav{position:fixed;left:0;right:0;bottom:0;flex-direction:row;justify-content:space-around;min-width:0;padding:8px;border-right:0;border-top:1px solid var(--line);z-index:5}
+.phone .brand,.phone nav .note{display:none}.phone nav button{flex:1;text-align:center;min-height:44px}
+.phone main{padding:14px 14px 100px}.phone .g3,.phone .g4{grid-template-columns:1fr}.phone h1{font-size:21px}
+.phone .overlay{padding:0;align-items:flex-end}.phone .form{max-width:none;border-radius:16px 16px 0 0;max-height:92vh}
+.field{display:grid;gap:4px;margin-bottom:10px;font-size:13px;color:var(--mut)}.field input{font:15px system-ui;padding:8px 10px;border:1px solid var(--line);border-radius:8px;min-height:40px}
+.phone nav{padding-bottom:calc(8px + env(safe-area-inset-bottom))}
+.phone main{padding-top:calc(14px + env(safe-area-inset-top));padding-bottom:calc(100px + env(safe-area-inset-bottom))}
+.fab{bottom:calc(76px + env(safe-area-inset-bottom))}

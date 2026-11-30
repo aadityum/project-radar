@@ -1,0 +1,10 @@
+{
+  "name": "Photo Compressor App",
+  "targets": [
+    {
+      "id": "beta",
+      "name": "Beta",
+      "due": "2027-01-15"
+    }
+  ]
+}

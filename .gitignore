@@ -1,0 +1,9 @@
+node_modules
+dist
+.DS_Store
+src-tauri/target
+.env
+apps/web/ios/App/Pods
+apps/web/ios/App/build
+apps/web/ios/DerivedData
+*.xcuserstate

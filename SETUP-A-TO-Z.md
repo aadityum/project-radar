@@ -83,5 +83,8 @@ git push
 - **Xcode signing error:** choose your Team and make sure the Bundle Identifier is unique.
 - **Token gone in the iOS app:** iOS can clear web storage; connect again.
 
+## Security
+See SECURITY.md. Enable branch protection, secret scanning and private vulnerability reporting in the repo settings.
+
 ## Still to add
 Offline caching, conflict warnings, passcode lock, token expiry reminder, planning sheet, timeline, automations, API and AI.

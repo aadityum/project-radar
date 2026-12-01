@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { STATUSES, computeStats, nextId } from 'radar-core';
 import { folderStore, githubStore } from './store.js';
+import { seal, unseal } from './crypto.js';
 import './styles.css';
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -122,15 +123,17 @@ export default function App() {
   const [store, setStore] = useState(null), [saved, setSaved] = useState(null), [projects, setProjects] = useState([]);
   const [sel, setSel] = useState(null), [view, setView] = useState('projects'), [err, setErr] = useState(''), [busy, setBusy] = useState(false);
   const [layout, setLayout] = useState(() => ls.get('radar-layout') || 'auto');
-  const [gh, setGh] = useState(() => ({ owner: '', repo: '', branch: 'main', token: '', ...(ls.get('radar-gh') || {}) }));
+  const [init] = useState(() => { const g = ls.get('radar-gh') || {}; if (g.token) ls.del('radar-gh'); return g; }); // never keep a plaintext token
+  const [vault, setVault] = useState(init.box ? init : null), [locked, setLocked] = useState(!!init.box), [pass, setPass] = useState('');
+  const [gh, setGh] = useState({ owner: init.owner || '', repo: init.repo || '', branch: init.branch || 'main', token: '', pass: '', expires: init.expires || '' });
   const narrow = useMedia('(max-width: 760px)');
   const phone = layout === 'phone' || (layout === 'auto' && narrow);
   const run = async (fn) => { try { setErr(''); await fn(); } catch (e) { if (e.name !== 'AbortError') setErr(e.message); } };
   const connect = (s) => run(async () => {
     setBusy(true);
-    try { const list = await s.load(); setStore(s); setProjects(list); setSel(list.length === 1 ? 0 : null); setView('projects'); setSaved(null); } finally { setBusy(false); }
+    try { const list = await s.load(); setStore(s); setProjects(list); setSel(list.length === 1 ? 0 : null); setView('projects'); setSaved(null); setLocked(false); } finally { setBusy(false); }
   });
-  useEffect(() => { const g = ls.get('radar-gh'); if (g && g.token) connect(githubStore(g)); else kvGet('root').then((h) => h && setSaved(h)); }, []); // eslint-disable-line
+  useEffect(() => { if (!vault) kvGet('root').then((h) => h && setSaved(h)); }, []); // eslint-disable-line
   const openFolder = () => run(async () => {
     if (!window.showDirectoryPicker) throw new Error('Folder access needs desktop Chrome or Edge. Use the GitHub option on this device.');
     const dir = await window.showDirectoryPicker({ mode: 'readwrite' }); await kvSet('root', dir); await connect(folderStore(dir));
@@ -139,24 +142,48 @@ export default function App() {
     if ((await saved.requestPermission({ mode: 'readwrite' })) !== 'granted') throw new Error('Permission was not granted.');
     await connect(folderStore(saved));
   });
-  const connectGh = (e) => { e.preventDefault(); const g = { ...gh, owner: gh.owner.trim(), repo: gh.repo.trim(), branch: gh.branch.trim() || 'main', token: gh.token.trim() }; ls.set('radar-gh', g); connect(githubStore(g)); };
-  const disconnect = () => { ls.del('radar-gh'); kvSet('root', null); setStore(null); setProjects([]); setSel(null); setSaved(null); setView('projects'); };
+  const connectGh = (e) => {
+    e.preventDefault();
+    run(async () => {
+      if (gh.pass.length < 10) throw new Error('Use a passcode of at least 10 characters.');
+      const cfg = { owner: gh.owner.trim(), repo: gh.repo.trim(), branch: gh.branch.trim() || 'main', expires: gh.expires };
+      const token = gh.token.trim(), v = { ...cfg, box: await seal(gh.pass, token) };
+      ls.set('radar-gh', v); setVault(v); setGh({ ...gh, token: '', pass: '' });
+      await connect(githubStore({ ...cfg, token }));
+    });
+  };
+  const unlock = (e) => {
+    e.preventDefault();
+    run(async () => { const token = await unseal(pass, vault.box); setPass(''); await connect(githubStore({ owner: vault.owner, repo: vault.repo, branch: vault.branch, token })); });
+  };
+  const lock = () => { setStore(null); setProjects([]); setSel(null); setView('projects'); setLocked(!!vault); };
+  useEffect(() => { // auto-lock after 5 minutes without activity
+    if (!store || !vault || !store.label.startsWith('GitHub')) return undefined;
+    const evs = ['pointerdown', 'keydown', 'touchstart']; let t;
+    const reset = () => { clearTimeout(t); t = setTimeout(lock, 5 * 60 * 1000); };
+    evs.forEach((ev) => window.addEventListener(ev, reset)); reset();
+    return () => { clearTimeout(t); evs.forEach((ev) => window.removeEventListener(ev, reset)); };
+  }, [store, vault]); // eslint-disable-line
+  const disconnect = () => { ls.del('radar-gh'); kvSet('root', null); setVault(null); setLocked(false); setStore(null); setProjects([]); setSel(null); setSaved(null); setView('projects'); };
   const newProject = () => run(async () => {
     const name = window.prompt('Project name'); if (!name) return;
     await store.newProject(name); setProjects(await store.load());
   });
   const pickLayout = (v) => { setLayout(v); ls.set('radar-layout', v); };
   const all = projects.flatMap((p) => p.tickets), tot = counts(all);
+  const dl = vault && vault.expires ? Math.ceil((new Date(vault.expires) - new Date()) / 864e5) : null;
   return (
     <div className={'app ' + (phone ? 'phone' : 'desktop')}>
       <nav>
         <div className="brand"><svg width="30" height="30" viewBox="0 0 512 512" aria-hidden="true"><rect width="512" height="512" rx="112" fill="#5b3fc4" /><g fill="none" stroke="#c4b5fd" strokeWidth="22"><circle cx="256" cy="256" r="170" /><circle cx="256" cy="256" r="90" opacity=".6" /></g><path d="M256 256V86" stroke="#ede9fe" strokeWidth="22" strokeLinecap="round" /><circle cx="338" cy="176" r="26" fill="#fff" /></svg>Project Radar</div>
         <button className={view === 'projects' ? 'on' : ''} onClick={() => { setView('projects'); setSel(null); }}>Projects</button>
         <button className={view === 'settings' ? 'on' : ''} onClick={() => setView('settings')}>Settings</button>
+        {store && vault && store.label.startsWith('GitHub') && <button onClick={lock}>Lock</button>}
         <div className="mut note" style={{ marginTop: 'auto', fontSize: 13 }}>{store ? store.label : 'Not connected'}</div>
       </nav>
       <main>
         {err && <p className="bad" role="alert">{err}</p>}
+        {dl !== null && dl <= 14 && <p className="warn" role="status">{dl < 0 ? 'Your GitHub token has expired.' : `Your GitHub token expires in ${dl} days.`} Create a new one and reconnect.</p>}
         {busy && <p className="mut">Loading…</p>}
         {view === 'settings' && (<div className="card"><h1>Settings</h1>
           <h2 style={{ marginTop: 16 }}>Layout</h2>
@@ -165,12 +192,13 @@ export default function App() {
           <h2 style={{ marginTop: 16 }}>Storage</h2><p>{store ? store.label : 'Not connected'}</p>
           {store && <button className="btn" onClick={disconnect}>Disconnect</button>}
           <p className="mut">On a phone: open this site, then use your browser menu and choose Add to Home Screen. The GitHub token is stored in this browser only; use a token limited to one private repo and do not use it on shared devices.</p></div>)}
-        {view === 'projects' && !store && !busy && (<div className="card"><h1>Welcome</h1>
+        {view === 'projects' && !store && !busy && locked && (<div className="card"><h1>Locked</h1><form onSubmit={unlock}><label className="field">Passcode<input required autoFocus type="password" value={pass} onChange={(e) => setPass(e.target.value)} autoComplete="current-password" /></label><button className="btn">Unlock</button></form><p><button className="link" onClick={disconnect}>Forget this device</button></p></div>)}
+        {view === 'projects' && !store && !busy && !locked && (<div className="card"><h1>Welcome</h1>
           <h2 style={{ marginTop: 16 }}>Connect a GitHub repo (works on phone and any browser)</h2>
           <form onSubmit={connectGh}>
-            {[['owner', 'GitHub username', 'text'], ['repo', 'Private data repo name', 'text'], ['branch', 'Branch', 'text'], ['token', 'Fine-grained access token (Contents: read and write)', 'password']].map(([k, l, ty]) => (
+            {[['owner', 'GitHub username', 'text'], ['repo', 'Private data repo name', 'text'], ['branch', 'Branch', 'text'], ['token', 'Fine-grained access token (Contents: read and write)', 'password'], ['pass', 'App passcode, 10+ characters (encrypts the token on this device)', 'password']].map(([k, l, ty]) => (
               <label className="field" key={k}>{l}<input required type={ty} value={gh[k]} onChange={(e) => setGh({ ...gh, [k]: e.target.value })} autoComplete="off" /></label>))}
-            <button className="btn">Connect</button></form>
+            <label className="field">Token expiry date (optional, for a reminder)<input type="date" value={gh.expires} onChange={(e) => setGh({ ...gh, expires: e.target.value })} /></label><button className="btn">Connect</button></form>
           <h2 style={{ marginTop: 20 }}>Or open a folder (desktop Chrome or Edge)</h2>
           <button className="btn" onClick={openFolder}>Open workspace folder</button>
           {saved && <p><button className="link" onClick={reopen}>Reopen last folder ({saved.name})</button></p>}</div>)}
